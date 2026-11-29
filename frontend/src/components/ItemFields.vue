@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, watch } from 'vue';
 import { loadCatalog, state } from '../store';
-import { blankService, expiryFrom, fmt, kindLabel, money, sym, trackOf } from '../utils';
+import { blankService, expiryFrom, fmtDec, kindLabel, money, sym, trackOf } from '../utils';
 
 const f = defineModel({ required: true });
 // catalog = editing the price list itself: no service picker, price and cost are optional
@@ -25,7 +25,7 @@ const hint = computed(() => {
     if (f.value.billing === 'fixed') return `Total charged: ${money(f.value.unit_price || 0, props.currency)}`;
     if (f.value.quantity === '' || f.value.quantity === null) return 'Charged on delivery';
 
-    return `${fmt(f.value.quantity)} × ${fmt(f.value.unit_price || 0)} = ${money(f.value.quantity * (f.value.unit_price || 0), props.currency)}`;
+    return `${fmtDec(f.value.quantity)} × ${fmtDec(f.value.unit_price || 0)} = ${money(f.value.quantity * (f.value.unit_price || 0), props.currency)}`;
 });
 
 /** Picking a service fills the blanks (never overwrites what was typed). */

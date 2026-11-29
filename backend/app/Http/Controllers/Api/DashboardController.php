@@ -54,8 +54,6 @@ class DashboardController extends Controller
         $activeUsd = $active->filter(fn ($p) => $p->currency === 'USD');
 
         $received = fn ($start, $end) => ProjectFinance::receivedRupees($start->toDateString(), $end->toDateString());
-        $unpaidShares = ProjectShare::where('party', 'partner')->get()->sum(fn ($s) => max($s->remaining(), 0));
-        $owedExpenses = ProjectFinance::owedExpenses();
 
         $balanceRow = fn ($p) => [
             'id' => $p->id, 'title' => $p->title, 'client' => $p->client->name, 'currency' => $p->currency,
@@ -76,7 +74,7 @@ class DashboardController extends Controller
                 'profit_realized' => round((float) Project::where('status', 'closed')->sum('final_profit'), 2),
                 'profit_expected' => round($activeRupee->sum(fn ($p) => $p->billed - $p->expenses_total), 2),
                 'company_balance' => Ledger::balance(),
-                'owed_partners' => round($unpaidShares + $owedExpenses, 2),
+                'owed_partners' => ProjectFinance::owedToPartners(),
                 'active_projects' => $activeRupee->count(),
                 'closed_projects' => Project::where('status', 'closed')->count(),
             ],

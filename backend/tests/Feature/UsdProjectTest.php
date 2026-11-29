@@ -170,6 +170,13 @@ class UsdProjectTest extends TestCase
         $advance(1)->assertStatus(422);                  // nothing left to draw until more arrives
         $this->assertSame(260.0 - 65.0, Ledger::balance());   // it left the company account right away
 
+        // it comes off what the partner is owed straight away, and nobody else's share changes
+        $partner = $this->getJson("/api/partners/{$usman->id}")->json('partner');
+        $this->assertSame(65.0, (float) $partner['advanced_open']);
+        $this->assertSame(-65.0, (float) $partner['unpaid']);
+        $other = collect($this->getJson('/api/partners')->json())->firstWhere('id', '!=', $usman->id);
+        $this->assertSame(0.0, (float) $other['unpaid']);
+
         // the client pays the rest and the project closes: profit 520, 130 each, 65 of it already taken
         $this->pay($p, 260, null)->assertSuccessful();
         $this->postJson("/api/projects/{$p->id}/close")->assertSuccessful();
@@ -177,6 +184,9 @@ class UsdProjectTest extends TestCase
         $this->assertSame(130.0, (float) $share->amount);
         $this->assertSame(65.0, (float) $share->paid_amount);
         $this->assertSame(65.0, $share->remaining());
+        $partner = $this->getJson("/api/partners/{$usman->id}")->json('partner');
+        $this->assertSame(0.0, (float) $partner['advanced_open']);          // settled into the share
+        $this->assertSame(65.0, (float) $partner['unpaid']);                // 130 earned - 65 already taken
 
         // the account is charged once for the advance, and not again when the share is settled
         $this->assertSame(520.0 - 65.0, Ledger::balance());

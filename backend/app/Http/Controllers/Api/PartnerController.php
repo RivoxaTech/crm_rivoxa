@@ -22,11 +22,14 @@ class PartnerController extends Controller
         $earned = (float) ProjectShare::where('partner_id', $p->id)->sum('amount');
         $paid = (float) ProjectShare::where('partner_id', $p->id)->sum('paid_amount');
 
+        // taken before a project closed: already paid out, and it comes off what is still owed
+        $advanced = round((float) PartnerAdvance::where('partner_id', $p->id)->whereHas('project', fn ($q) => $q->where('status', 'active'))->sum('amount'), 2);
+
         return [
-            'earned' => round($earned, 2), 'paid' => round($paid, 2), 'unpaid' => round($earned - $paid, 2),
+            'earned' => round($earned, 2), 'paid' => round($paid, 2), 'advanced_open' => $advanced,
+            // earned - paid out - advances taken: negative means the partner is ahead of what has been earned so far
+            'unpaid' => round($earned - $paid - $advanced, 2),
             'owed_expenses' => ProjectFinance::owedExpenses($p->id),
-            // taken before the project closed: already paid out, settled against the share when it closes
-            'advanced_open' => round((float) PartnerAdvance::where('partner_id', $p->id)->whereHas('project', fn ($q) => $q->where('status', 'active'))->sum('amount'), 2),
         ];
     }
 

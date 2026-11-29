@@ -3,8 +3,10 @@
 namespace App\Services;
 
 use App\Models\Expense;
+use App\Models\PartnerAdvance;
 use App\Models\Payment;
 use App\Models\Project;
+use App\Models\ProjectShare;
 use App\Support\Money;
 
 /**
@@ -23,6 +25,24 @@ class ProjectFinance
     {
         return round((float) Expense::where('paid_by', 'partner')->whereNull('reimbursed_on')
             ->when($partnerId, fn ($q, $id) => $q->where('partner_id', $id))->sum('amount'), 2);
+    }
+
+    /**
+     * Everything the company still has to pay its partners: profit shares not yet paid out, less what each partner already
+     * took as an advance on open projects (a partner who is ahead owes nothing, and never reduces another's share),
+     * plus expenses they paid from their own pocket.
+     */
+    public static function owedToPartners(): float
+    {
+        $unpaid = ProjectShare::where('party', 'partner')->get()->groupBy('partner_id')->map(fn ($g) => (float) $g->sum(fn ($s) => $s->amount - $s->paid_amount));
+        $advanced = PartnerAdvance::whereHas('project', fn ($q) => $q->where('status', 'active'))->selectRaw('partner_id, SUM(amount) as total')->groupBy('partner_id')->pluck('total', 'partner_id');
+
+        $owed = 0.0;
+        foreach ($unpaid as $partnerId => $amount) {
+            $owed += max($amount - (float) ($advanced[$partnerId] ?? 0), 0);
+        }
+
+        return round($owed + self::owedExpenses(), 2);
     }
 
     /**

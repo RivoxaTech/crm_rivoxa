@@ -451,7 +451,7 @@ const advanced = computed(() => d.value.advances.reduce((a, x) => a + x.amount, 
                             <tbody>
                                 <tr v-for="l in inv.snap.lines" :key="l.no"><td>{{ l.name }}</td><td class="num" :class="{ red: l.pending }">{{ l.amount_text }}</td></tr>
                                 <tr><td class="muted">Subtotal</td><td class="num strong">{{ m(inv.snap.subtotal) }}</td></tr>
-                                <tr v-for="(x, k) in inv.snap.payments" :key="k"><td class="muted">{{ x.label }}</td><td class="num green">− {{ fmt(x.amount) }}</td></tr>
+                                <tr v-for="(x, k) in inv.snap.payments" :key="k"><td class="muted">{{ x.label }}</td><td class="num green">− {{ m(x.amount) }}</td></tr>
                             </tbody>
                             <tfoot><tr><td>Balance due</td><td class="num">{{ m(inv.snap.balance) }}</td></tr></tfoot>
                         </table>

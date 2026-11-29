@@ -6,7 +6,7 @@ import BarChart from '../components/BarChart.vue';
 import LineChart from '../components/LineChart.vue';
 import Donut from '../components/Donut.vue';
 import { api } from '../api';
-import { PALETTE, date, daysText, fmt, money, rs, stateTone, usd } from '../utils';
+import { PALETTE, date, daysText, fmt, fmtDec, money, rs, stateTone, usd } from '../utils';
 
 const d = ref(null);
 onMounted(async () => (d.value = (await api.get('/dashboard')).data));
@@ -49,7 +49,7 @@ const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'nu
             <div class="it"><span>Billed</span><b>{{ usd(d.usd.billed) }}</b></div>
             <div class="it"><span>Received</span><b>{{ usd(d.usd.received_usd) }} <span class="muted">→</span> {{ rs(d.usd.received_pkr) }}</b></div>
             <div class="it"><span>Outstanding</span><b>{{ usd(d.usd.outstanding) }}</b></div>
-            <div v-if="d.usd.rate" class="it"><span>Avg rate</span><b>Rs {{ fmt(d.usd.rate) }}</b></div>
+            <div v-if="d.usd.rate" class="it"><span>Avg rate</span><b>Rs {{ fmtDec(d.usd.rate) }}</b></div>
             <Badge v-if="d.usd.awaiting_pkr" tone="red">{{ d.usd.awaiting_pkr }} awaiting rupees</Badge>
         </div>
 

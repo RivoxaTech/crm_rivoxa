@@ -1,9 +1,16 @@
-export const fmt = (n) => {
+/** Rupees are shown as whole numbers: no paisa. */
+export const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
+/** Up to two decimals, for dollars, rates and quantities where the cents matter. */
+export const fmtDec = (n) => {
     const v = Math.round((Number(n) || 0) * 100) / 100;
 
     return v.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 });
 };
-export const rs = (n) => `${Number(n) < 0 ? '−' : ''}Rs ${fmt(Math.abs(Number(n) || 0))}`;
+export const rs = (n) => {
+    const v = Math.round(Number(n) || 0);
+
+    return `${v < 0 ? '−' : ''}Rs ${fmt(Math.abs(v))}`;
+};
 export const short = (n) => {
     const a = Math.abs(n);
 
@@ -89,7 +96,7 @@ export const calcAmount = (f) => {
     return f.quantity === '' || f.quantity === null ? null : (Number(f.unit_price) || 0) * Number(f.quantity);
 };
 
-export const rateOf = (it) => it.rate_text || (it.unit_price > 0 ? fmt(it.unit_price) + (it.billing === 'per_unit' ? ` / ${it.unit || 'unit'}` : '') : '—');
+export const rateOf = (it) => it.rate_text || (it.unit_price > 0 ? fmtDec(it.unit_price) + (it.billing === 'per_unit' ? ` / ${it.unit || 'unit'}` : '') : '—');
 export const amountOf = (it, cur = 'PKR') => (it.is_free ? 'Free' : it.amount === null ? 'On delivery' : money(it.amount, cur));
 
 /** Same thresholds as the backend, for the badge colours. */
@@ -101,7 +108,7 @@ export const CURRENCIES = { PKR: 'Pakistani Rupee (PKR)', USD: 'US Dollar (USD)'
 export const isUsd = (c) => c === 'USD';
 /** Symbol used inside field labels: "Price (Rs)" / "Price ($)". */
 export const sym = (c) => (isUsd(c) ? '$' : 'Rs');
-export const usd = (n) => `${Number(n) < 0 ? '−' : ''}$${fmt(Math.abs(Number(n) || 0))}`;
+export const usd = (n) => `${Number(n) < 0 ? '−' : ''}${fmtDec(Math.abs(Number(n) || 0))}`;
 /** Amount in the project's own currency: Rs 35,000 or $560. */
 export const money = (n, c) => (isUsd(c) ? usd(n) : rs(n));
 /** Dollars and the rupees that came in for them, side by side: "$560 | Rs 142,000". */
