@@ -16,7 +16,7 @@ class InvoiceController extends Controller
 {
     public function index(Request $request)
     {
-        return Invoice::with('project:id,title,client_id', 'project.client:id,name')
+        return Invoice::with('project:id,title,client_id,currency', 'project.client:id,name')
             ->when($request->project_id, fn ($q, $id) => $q->where('project_id', $id))
             ->when($request->q, fn ($q, $s) => $q->where(fn ($w) => $w->where('number', 'like', "%$s%")->orWhereHas('project.client', fn ($c) => $c->where('name', 'like', "%$s%"))))
             ->latest('id')->get();

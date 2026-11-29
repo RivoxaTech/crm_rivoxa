@@ -18,6 +18,18 @@ class Money
         return 'Rs '.self::fmt($n);
     }
 
+    /** 560 -> "$560" */
+    public static function usd(float|int|null $n): string
+    {
+        return '$'.self::fmt($n);
+    }
+
+    /** Formats in the project's currency: PKR -> "Rs 35,000", USD -> "$560" */
+    public static function cur(float|int|null $n, ?string $currency): string
+    {
+        return $currency === 'USD' ? self::usd($n) : self::rs($n);
+    }
+
     /** "0300-1234567" -> "923001234567" (digits only, country code added) */
     public static function phone(?string $raw, string $country = '92'): ?string
     {

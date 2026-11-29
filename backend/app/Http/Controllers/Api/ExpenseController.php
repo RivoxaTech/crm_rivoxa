@@ -34,13 +34,6 @@ class ExpenseController extends Controller
         return $d;
     }
 
-    public function index(Request $request)
-    {
-        return Expense::with('partner:id,name', 'project:id,title')
-            ->when($request->scope === 'company', fn ($q) => $q->whereNull('project_id'))
-            ->latest('spent_on')->latest('id')->get();
-    }
-
     public function store(Request $request)
     {
         $data = $this->clean($request->validate($this->rules()));

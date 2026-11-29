@@ -13,7 +13,6 @@ class ClientServiceController extends Controller
     private function rules(): array
     {
         return [
-            'client_id' => 'required|exists:clients,id', 'project_id' => 'nullable|exists:projects,id',
             'kind' => 'required|in:domain,hosting,other', 'name' => 'required|string|max:160', 'provider' => 'nullable|string|max:120',
             'purchased_on' => 'nullable|date', 'expires_on' => 'nullable|date', 'renewal_price' => 'nullable|numeric|min:0',
             'renewal_cost' => 'nullable|numeric|min:0', 'notes' => 'nullable|string|max:1000',
@@ -22,12 +21,7 @@ class ClientServiceController extends Controller
 
     public function index()
     {
-        return ClientService::with('client:id,name')->orderByRaw('expires_on is null')->orderBy('expires_on')->get();
-    }
-
-    public function store(Request $request)
-    {
-        return ClientService::create($request->validate($this->rules()));
+        return ClientService::with('client:id,name', 'project:id,title')->orderByRaw('expires_on is null')->orderBy('expires_on')->get();
     }
 
     public function update(Request $request, ClientService $service)

@@ -38,7 +38,6 @@ Route::prefix('api')->group(function () {
         Route::delete('payments/{payment}', [Api\PaymentController::class, 'destroy']);
         Route::get('payments/{payment}/receipt', [Api\PaymentController::class, 'receipt']);
 
-        Route::get('expenses', [Api\ExpenseController::class, 'index']);
         Route::post('expenses', [Api\ExpenseController::class, 'store']);
         Route::put('expenses/{expense}', [Api\ExpenseController::class, 'update']);
         Route::delete('expenses/{expense}', [Api\ExpenseController::class, 'destroy']);
@@ -62,12 +61,14 @@ Route::prefix('api')->group(function () {
         Route::delete('payouts/{payout}', [Api\PartnerController::class, 'destroyPayout']);
         Route::get('payouts/{payout}/voucher', [Api\PartnerController::class, 'voucher']);
 
-        Route::get('account', [Api\AccountController::class, 'show']);
+        Route::post('projects/{project}/advances', [Api\AdvanceController::class, 'store']);
+        Route::delete('advances/{advance}', [Api\AdvanceController::class, 'destroy']);
+
+        Route::get('account',[Api\AccountController::class, 'show']);
         Route::post('account/adjustments', [Api\AccountController::class, 'adjust']);
         Route::delete('account/adjustments/{adjustment}', [Api\AccountController::class, 'destroyAdjustment']);
 
         Route::get('renewals', [Api\ClientServiceController::class, 'index']);
-        Route::post('renewals', [Api\ClientServiceController::class, 'store']);
         Route::put('renewals/{service}', [Api\ClientServiceController::class, 'update']);
         Route::delete('renewals/{service}', [Api\ClientServiceController::class, 'destroy']);
         Route::post('renewals/{service}/renew', [Api\ClientServiceController::class, 'renew']);

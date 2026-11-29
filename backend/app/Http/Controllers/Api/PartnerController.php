@@ -5,10 +5,12 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Expense;
 use App\Models\Partner;
+use App\Models\PartnerAdvance;
 use App\Models\Payout;
 use App\Models\ProjectShare;
 use App\Models\Setting;
 use App\Services\InvoicePdf;
+use App\Services\ProjectFinance;
 use App\Support\Money;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -22,7 +24,9 @@ class PartnerController extends Controller
 
         return [
             'earned' => round($earned, 2), 'paid' => round($paid, 2), 'unpaid' => round($earned - $paid, 2),
-            'owed_expenses' => round((float) Expense::where('partner_id', $p->id)->where('paid_by', 'partner')->whereNull('reimbursed_on')->sum('amount'), 2),
+            'owed_expenses' => ProjectFinance::owedExpenses($p->id),
+            // taken before the project closed: already paid out, settled against the share when it closes
+            'advanced_open' => round((float) PartnerAdvance::where('partner_id', $p->id)->whereHas('project', fn ($q) => $q->where('status', 'active'))->sum('amount'), 2),
         ];
     }
 
@@ -38,7 +42,8 @@ class PartnerController extends Controller
             'shares' => ProjectShare::with('project:id,title,closed_at,client_id', 'project.client:id,name')
                 ->where('partner_id', $partner->id)->latest('id')->get()->map(fn ($s) => $s->toArray() + ['remaining' => $s->remaining()]),
             'payouts' => Payout::with('share.project:id,title')->where('partner_id', $partner->id)->latest('paid_on')->latest('id')->get(),
-            'owed_expenses' => Expense::with('project:id,title')->where('partner_id', $partner->id)->where('paid_by', 'partner')->whereNull('reimbursed_on')->get(),
+            'advances' => PartnerAdvance::with('project:id,title,status')->where('partner_id', $partner->id)->latest('given_on')->latest('id')->get(),
+            'owed_expenses' => Expense::with('project:id,title,currency')->where('partner_id', $partner->id)->where('paid_by', 'partner')->whereNull('reimbursed_on')->get(),
         ];
     }
 

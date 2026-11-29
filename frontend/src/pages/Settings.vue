@@ -35,7 +35,7 @@ const savePw = () => attempt(async () => {
 </script>
 
 <template>
-    <div class="page-head"><div><h1>Settings</h1><p class="sub">Company details, partners and your login</p></div></div>
+    <div class="page-head"><div><h1>Settings</h1></div></div>
     <div class="grid g2" style="align-items: start">
         <form class="card" @submit.prevent="saveCompany">
             <div class="card-head"><h3>Company &amp; invoices</h3></div>
@@ -45,7 +45,7 @@ const savePw = () => attempt(async () => {
                 <div class="field"><label>Company email</label><input v-model="s.company_email" type="email" class="input" /></div>
                 <div class="field"><label>Company phone</label><input v-model="s.company_phone" class="input" /></div>
                 <div class="field"><label>Invoice number prefix</label><input v-model="s.invoice_prefix" class="input" required /><p class="hint">Numbers look like {{ s.invoice_prefix }}-{{ new Date().getFullYear() }}-001</p></div>
-                <div class="field"><label>Phone country code (WhatsApp)</label><input v-model="s.country_code" class="input" required /><p class="hint">92 = Pakistan. Used when a number starts with 0.</p></div>
+                <div class="field"><label>Phone country code (WhatsApp)</label><input v-model="s.country_code" class="input" required /></div>
                 <div class="field"><label>Warn about renewals this many days ahead</label><input v-model="s.renewal_alert_days" type="number" min="1" class="input" required /></div>
                 <label class="check" style="align-self: center"><input v-model="s.auto_email_recurring" type="checkbox" /> Email monthly invoices automatically</label>
             </div>

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\ClientService;
 use App\Models\Expense;
 use App\Models\Project;
 use App\Models\ProjectItem;
@@ -27,6 +28,12 @@ class ItemWriter
             'is_addon' => 'boolean',
             'added_on' => 'nullable|date',
             'period' => 'nullable|string|size:7',
+            // domain / hosting details, asked when the line sells one (all optional)
+            'service' => 'nullable|array',
+            'service.name' => 'nullable|string|max:160',
+            'service.provider' => 'nullable|string|max:120',
+            'service.purchased_on' => 'nullable|date',
+            'service.expires_on' => 'nullable|date',
         ];
 
         $out = [];
@@ -72,8 +79,30 @@ class ItemWriter
         ])->save();
 
         self::syncCost($project, $item);
+        if (array_key_exists('service', $d)) {
+            self::syncService($project, $item, $d['service']);
+        }
 
         return $item;
+    }
+
+    /** Keeps the domain / hosting record of a line in step with what was typed in the item form. */
+    public static function syncService(Project $project, ProjectItem $item, ?array $s): void
+    {
+        $track = ServiceKinds::track($item->kind);
+        $s = array_filter((array) $s, fn ($v) => $v !== null && $v !== '');
+        $existing = ClientService::where('project_item_id', $item->id)->first();
+
+        if (! $track || ! array_intersect_key($s, array_flip(['name', 'provider', 'purchased_on', 'expires_on']))) {
+            $existing?->delete();
+
+            return;
+        }
+
+        ClientService::updateOrCreate(['project_item_id' => $item->id], [
+            'client_id' => $project->client_id, 'project_id' => $project->id, 'kind' => $track, 'name' => $s['name'] ?? $item->name,
+            'provider' => $s['provider'] ?? null, 'purchased_on' => $s['purchased_on'] ?? null, 'expires_on' => $s['expires_on'] ?? null,
+        ]);
     }
 
     public static function syncCost(Project $project, ProjectItem $item): void
@@ -83,7 +112,7 @@ class ItemWriter
         if ($item->cost > 0) {
             Expense::updateOrCreate(['project_item_id' => $item->id], [
                 'project_id' => $project->id, 'title' => $item->name, 'reason' => 'Cost of '.$item->name,
-                'category' => $item->kind, 'amount' => $item->cost, 'spent_on' => $item->added_on ?? now(),
+                'category' => ServiceKinds::category($item->kind), 'amount' => $item->cost, 'spent_on' => $item->added_on ?? now(),
             ]);
         } elseif ($linked && ! $linked->reimbursed_on) {
             $linked->delete();

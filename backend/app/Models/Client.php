@@ -13,9 +13,4 @@ class Client extends Model
     {
         return $this->hasMany(Project::class);
     }
-
-    public function services(): HasMany
-    {
-        return $this->hasMany(ClientService::class);
-    }
 }

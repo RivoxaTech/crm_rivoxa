@@ -25,12 +25,35 @@ export const METHODS = { bank: 'Bank transfer', cash: 'Cash', easypaisa: 'Easypa
 
 export const blankItem = () => ({
     name: '', description: '', short_label: '', rate_text: '', kind: 'Other', billing: 'fixed', unit: '', unit_price: '',
-    quantity: '', amount: '', cost: '', is_free: false, is_addon: false,
+    quantity: '', amount: '', cost: '', is_free: false, is_addon: false, service: null,
 });
 
-export const fromCatalog = (c) => ({
-    ...blankItem(), name: c.name, description: c.description || '', short_label: c.short_label || '', rate_text: c.rate_text || '',
-    kind: c.kind || c.name, billing: c.billing, unit: c.unit || '', unit_price: c.unit_price ?? '', cost: c.cost ?? '',
+/** Domain / hosting details asked for when a quoted line sells one. */
+export const blankService = () => ({ name: '', provider: '', purchased_on: '', years: '', expires_on: '' });
+
+/** 'domain' | 'hosting' | null: does a line of this kind need its details recorded? The service list decides; old line kinds are guessed. */
+export const trackOf = (kind, catalog = []) => {
+    const k = String(kind || '').trim().toLowerCase();
+    const c = catalog.find((x) => x.name.trim().toLowerCase() === k);
+    if (c) return c.tracks || null;
+
+    return k.includes('domain') ? 'domain' : k.includes('hosting') || k.includes('server') ? 'hosting' : null;
+};
+
+/** purchased date + whole years -> the day it expires (the day before the anniversary), '' when unknown. */
+export const expiryFrom = (purchased, years) => {
+    if (!purchased || !years) return '';
+    const d = new Date(`${purchased}T00:00:00`);
+    d.setFullYear(d.getFullYear() + Number(years));
+    d.setDate(d.getDate() - 1);
+
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+/** A USD project never takes the catalog's rupee prices (they are quoted per client), but our cost is rupees either way. */
+export const fromCatalog = (c, currency = 'PKR') => ({
+    ...blankItem(), name: c.name, description: c.description || '', short_label: c.short_label || '', rate_text: currency === 'USD' ? '' : c.rate_text || '',
+    kind: c.kind || c.name, billing: c.billing, unit: c.unit || '', unit_price: currency === 'USD' ? '' : c.unit_price ?? '', cost: c.cost ?? '',
 });
 
 /** Editing an existing line: show the stored amount only when it was typed in by hand. */
@@ -39,12 +62,19 @@ export const toForm = (it) => ({
     description: it.description || '', short_label: it.short_label || '', rate_text: it.rate_text || '', unit: it.unit || '',
     quantity: it.quantity ?? '', cost: it.cost ?? '',
     amount: it.billing === 'per_unit' && it.quantity === null && it.amount !== null ? it.amount : '',
+    service: it.service ? { ...blankService(), name: it.service.name || '', provider: it.service.provider || '', purchased_on: it.service.purchased_on || '', expires_on: it.service.expires_on || '' } : null,
 });
 
 const num = (v) => (v === '' || v === null || v === undefined ? null : Number(v));
+const serviceBody = (s) => {
+    const body = { name: s?.name || null, provider: s?.provider || null, purchased_on: s?.purchased_on || null, expires_on: s?.expires_on || null };
+
+    return Object.values(body).some(Boolean) ? body : null;
+};
 export const toPayload = (f) => ({
     ...f, unit_price: num(f.unit_price) ?? 0, quantity: num(f.quantity), amount: num(f.amount), cost: num(f.cost) ?? 0,
     description: f.description || null, short_label: f.short_label || null, rate_text: f.rate_text || null, unit: f.unit || null,
+    service: serviceBody(f.service),
 });
 
 /** Legacy type keys (website, domain...) become readable; new types are already service names. */
@@ -60,8 +90,21 @@ export const calcAmount = (f) => {
 };
 
 export const rateOf = (it) => it.rate_text || (it.unit_price > 0 ? fmt(it.unit_price) + (it.billing === 'per_unit' ? ` / ${it.unit || 'unit'}` : '') : '—');
-export const amountOf = (it) => (it.is_free ? 'Free' : it.amount === null ? 'On delivery' : rs(it.amount));
+export const amountOf = (it, cur = 'PKR') => (it.is_free ? 'Free' : it.amount === null ? 'On delivery' : money(it.amount, cur));
 
 /** Same thresholds as the backend, for the badge colours. */
 export const stateTone = (s) => ({ expired: 'red', soon: 'amber', ok: 'green', none: '' }[s] || '');
 export const daysText = (d) => (d === null ? 'No date' : d < 0 ? `Expired ${-d}d ago` : d === 0 ? 'Expires today' : `${d} days left`);
+
+/* ---------- currency ---------- */
+export const CURRENCIES = { PKR: 'Pakistani Rupee (PKR)', USD: 'US Dollar (USD)' };
+export const isUsd = (c) => c === 'USD';
+/** Symbol used inside field labels: "Price (Rs)" / "Price ($)". */
+export const sym = (c) => (isUsd(c) ? '$' : 'Rs');
+export const usd = (n) => `${Number(n) < 0 ? '−' : ''}$${fmt(Math.abs(Number(n) || 0))}`;
+/** Amount in the project's own currency: Rs 35,000 or $560. */
+export const money = (n, c) => (isUsd(c) ? usd(n) : rs(n));
+/** Dollars and the rupees that came in for them, side by side: "$560 | Rs 142,000". */
+export const both = (usdAmount, pkrAmount) => `${usd(usdAmount)} | ${rs(pkrAmount)}`;
+/** PKR per USD, e.g. 253.57 */
+export const rateText = (r) => (r ? `Rs ${Number(r).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / $1` : '—');

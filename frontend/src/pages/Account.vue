@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import Icon from '../components/Icon.vue';
 import Badge from '../components/Badge.vue';
 import Modal from '../components/Modal.vue';
@@ -15,7 +15,7 @@ const adj = ref(null);
 const load = async () => (d.value = (await api.get('/account')).data);
 onMounted(load);
 
-const kinds = { client_payment: ['Client payment', 'green'], project_expense: ['Project cost', 'amber'], company_expense: ['Company expense', 'red'], reimbursement: ['Reimbursement', 'blue'], payout: ['Partner payout', 'dark'], adjustment: ['Adjustment', ''] };
+const kinds = { client_payment: ['Client payment', 'green'], project_expense: ['Project cost', 'amber'], company_expense: ['Company expense', 'red'], reimbursement: ['Reimbursement', 'blue'], payout: ['Partner payout', 'dark'], advance: ['Partner advance', 'blue'], adjustment: ['Adjustment', ''] };
 const shown = computed(() => d.value.entries.filter((e) => filter.value === 'all' || (filter.value === 'in' ? e.type === 'in' : e.type === 'out')));
 
 async function saveAdj() {
@@ -39,29 +39,29 @@ async function remove(e) {
 
 <template>
     <div class="page-head">
-        <div><h1>Company account</h1><p class="sub">Every rupee in and out of the company fund</p></div>
+        <div><h1>Company account</h1></div>
         <div class="row">
-            <button class="btn" @click="adj = { type: 'deposit', amount: '', adjusted_on: today(), note: '' }"><Icon name="plus" :size="15" /> Add / take out money</button>
-            <button class="btn btn-primary" @click="expense = true"><Icon name="plus" :size="15" /> Company expense</button>
+            <button class="btn" @click="adj = { type: 'deposit', amount: '', adjusted_on: today(), note: '' }"><Icon name="plus" :size="14" /> Add / take out</button>
+            <button class="btn btn-primary" @click="expense = true"><Icon name="plus" :size="14" /> Company expense</button>
         </div>
     </div>
 
     <div v-if="!d" class="empty">Loading…</div>
     <template v-else>
         <div class="kpis">
-            <div class="card kpi dark"><div class="l"><Icon name="wallet" :size="15" /> Balance in account</div><div class="v">{{ rs(d.balance) }}</div><div class="s">Money received minus money spent</div></div>
+            <div class="card kpi dark"><div class="l"><Icon name="wallet" :size="15" /> Balance in account</div><div class="v">{{ rs(d.balance) }}</div></div>
             <div class="card kpi"><div class="l">Total received</div><div class="v green">{{ rs(d.total_in) }}</div></div>
             <div class="card kpi"><div class="l">Total spent</div><div class="v">{{ rs(d.total_out) }}</div></div>
-            <div class="card kpi"><div class="l">Owed to partners</div><div class="v red">{{ rs(d.owed_partners) }}</div><div class="s">Unpaid profit shares + reimbursements</div></div>
-            <div class="card kpi"><div class="l">Free after partners</div><div class="v">{{ rs(d.balance - d.owed_partners) }}</div><div class="s">What really belongs to the company</div></div>
+            <div class="card kpi"><div class="l">Owed to partners</div><div class="v red">{{ rs(d.owed_partners) }}</div></div>
+            <div class="card kpi"><div class="l">After partners</div><div class="v">{{ rs(d.balance - d.owed_partners) }}</div></div>
         </div>
 
-        <div class="card mt-lg">
+        <div class="card mt">
             <div class="card-head">
                 <h3>Transactions</h3>
                 <div class="chips"><button v-for="(l, k) in { all: 'All', in: 'Money in', out: 'Money out' }" :key="k" class="chip" :class="{ on: filter === k }" @click="filter = k">{{ l }}</button></div>
             </div>
-            <div v-if="!shown.length" class="empty"><b>No transactions</b>Client payments and expenses will appear here.</div>
+            <div v-if="!shown.length" class="empty"><b>No transactions</b></div>
             <div v-else class="table-wrap" style="max-height: 640px">
                 <table class="t">
                     <thead><tr><th>Date</th><th>Description</th><th>Type</th><th class="num">In</th><th class="num">Out</th><th class="num">Balance</th><th></th></tr></thead>
@@ -84,7 +84,7 @@ async function remove(e) {
         <Modal v-if="adj" title="Add or take out money" @close="adj = null">
             <form id="adj-form" class="form-grid" @submit.prevent="saveAdj">
                 <div class="field span-2"><label>What happened?</label>
-                    <select v-model="adj.type" class="select"><option value="deposit">Money added to the company account (opening balance, top-up)</option><option value="withdrawal">Money taken out (not a client payout)</option></select>
+                    <select v-model="adj.type" class="select"><option value="deposit">Money added (opening balance, top-up)</option><option value="withdrawal">Money taken out</option></select>
                 </div>
                 <div class="field"><label>Amount (Rs)</label><input v-model="adj.amount" type="number" min="0" step="any" class="input" required /></div>
                 <div class="field"><label>Date</label><input v-model="adj.adjusted_on" type="date" class="input" required /></div>

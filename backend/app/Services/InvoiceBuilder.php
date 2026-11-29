@@ -13,6 +13,7 @@ class InvoiceBuilder
 {
     public static function build(array $items, array $payments, array $opts = []): array
     {
+        $cur = ($opts['currency'] ?? 'PKR') === 'USD' ? 'USD' : 'PKR';
         $lines = [];
         $subtotal = 0.0;
         $pending = [];
@@ -73,8 +74,9 @@ class InvoiceBuilder
             'has_pending' => $pending !== [],
             'pending_labels' => $labels,
             'pending_sub' => $labels ? '+ '.mb_strtolower(implode(' / ', $labels)) : '',
-            'note' => $opts['note'] ?? self::defaultNote($pending),
-            'payment_record' => $opts['payment_record'] ?? self::defaultPaymentRecord($payments),
+            'currency' => $cur,
+            'note' => $opts['note'] ?? self::defaultNote($pending, $cur),
+            'payment_record' => $opts['payment_record'] ?? self::defaultPaymentRecord($payments, $cur),
         ];
     }
 
@@ -84,32 +86,33 @@ class InvoiceBuilder
         $snap['subtotal'] = Money::fmt($snap['subtotal']);
         $snap['balance'] = Money::fmt($snap['balance']);
         $snap['payments'] = array_map(fn ($p) => $p + ['amount_text' => Money::fmt($p['amount'])], $snap['payments']);
+        $snap['currency'] = ($snap['currency'] ?? 'PKR') === 'USD' ? 'USD' : 'PKR'; // invoices made before dollar projects have none
         $snap['note'] = (string) ($snap['note'] ?? '');
         $snap['payment_record'] = (string) ($snap['payment_record'] ?? '');
 
         return $snap + $meta;
     }
 
-    public static function defaultNote(array $pending): string
+    public static function defaultNote(array $pending, string $cur = 'PKR'): string
     {
         $out = [];
         foreach ($pending as $it) {
             $price = (float) ($it['unit_price'] ?? 0);
             $out[] = ($it['billing'] ?? '') === 'per_unit' && $price > 0
-                ? $it['name'].' at Rs '.Money::fmt($price).'/'.($it['unit'] ?: 'unit').', added to the balance on delivery.'
+                ? $it['name'].' at '.Money::cur($price, $cur).'/'.($it['unit'] ?: 'unit').', added to the balance on delivery.'
                 : $it['name'].' will be added to the balance on delivery.';
         }
 
         return implode(' ', $out);
     }
 
-    public static function defaultPaymentRecord(array $payments): string
+    public static function defaultPaymentRecord(array $payments, string $cur = 'PKR'): string
     {
         $bank = [];
         $other = [];
         foreach ($payments as $p) {
             $m = strtolower((string) ($p['method'] ?? 'bank'));
-            $amt = Money::rs($p['amount']);
+            $amt = Money::cur($p['amount'], $cur);
             $date = date('j M Y', strtotime($p['paid_at']));
             if ($m === 'bank' || $m === '') {
                 $bank[] = $amt;

@@ -3,6 +3,8 @@ $accent = '#e3161e';
 $accentText = '#b3121b';
 $rowPad = count($lines) > 7 ? '10px' : '16px';
 $title = 'INVOICE';
+$usd = ($currency ?? 'PKR') === 'USD';
+$sym = $usd ? '$' : 'Rs ';
 ?><!doctype html>
 <html>
 <head>
@@ -33,7 +35,7 @@ td { padding: 0; vertical-align: top; }
 </td>
 <td style="padding-right:48px">
 <table style="width:auto; margin-left:auto; font-size:15px">
-<?php foreach ([['Invoice No.', $invoice_no], ['Issue Date', $issue_date], ['Payment Terms', $payment_terms], ['Currency', 'PKR (Rs)']] as [$k, $v]): ?>
+<?php foreach ([['Invoice No.', $invoice_no], ['Issue Date', $issue_date], ['Payment Terms', $payment_terms], ['Currency', $usd ? 'USD ($)' : 'PKR (Rs)']] as [$k, $v]): ?>
 <tr><td style="color:#666666; padding:0 0 10px 0; white-space:nowrap"><?= e($k) ?></td><td style="font-weight:700; text-align:right; padding:0 0 10px 24px; white-space:nowrap"><?= e($v) ?></td></tr>
 <?php endforeach; ?>
 </table>
@@ -82,14 +84,14 @@ td { padding: 0; vertical-align: top; }
 </td>
 <td style="width:330px">
 <table style="font-size:15px">
-<tr><td style="color:#555555; padding:8px 0">Subtotal</td><td style="text-align:right; font-weight:700; padding:8px 0">Rs <?= e($subtotal) ?></td></tr>
+<tr><td style="color:#555555; padding:8px 0">Subtotal</td><td style="text-align:right; font-weight:700; padding:8px 0"><?= e($sym) ?><?= e($subtotal) ?></td></tr>
 <?php foreach ($pending_labels as $pl): ?>
 <tr><td style="color:#555555; padding:8px 0"><?= e($pl) ?></td><td style="text-align:right; font-weight:700; padding:8px 0">On delivery</td></tr>
 <?php endforeach; ?>
 <?php foreach ($payments as $i => $p): $last = $i === count($payments) - 1; ?>
 <tr>
 <td style="color:#555555; padding:8px 0 <?= $last ? '12px' : '8px' ?> 0; <?= $last ? 'border-bottom:1px solid #d9d9d9' : '' ?>"><?= e($p['label']) ?></td>
-<td style="text-align:right; font-weight:700; color:#1d6b3a; padding:8px 0 <?= $last ? '12px' : '8px' ?> 0; <?= $last ? 'border-bottom:1px solid #d9d9d9' : '' ?>">&minus; Rs <?= e($p['amount_text']) ?></td>
+<td style="text-align:right; font-weight:700; color:#1d6b3a; padding:8px 0 <?= $last ? '12px' : '8px' ?> 0; <?= $last ? 'border-bottom:1px solid #d9d9d9' : '' ?>">&minus; <?= e($sym) ?><?= e($p['amount_text']) ?></td>
 </tr>
 <?php endforeach; ?>
 </table>
@@ -98,7 +100,7 @@ td { padding: 0; vertical-align: top; }
 <tr>
 <td style="vertical-align:middle"><span style="font-family:'Montserrat'; font-weight:600; font-size:12px; letter-spacing:2px; color:#ffffff">BALANCE DUE</span></td>
 <td style="text-align:right; vertical-align:middle">
-<div style="font-family:'Montserrat'; font-weight:700; font-size:22px; color:#ffffff; line-height:26px">Rs <?= e($balance) ?></div>
+<div style="font-family:'Montserrat'; font-weight:700; font-size:22px; color:#ffffff; line-height:26px"><?= e($sym) ?><?= e($balance) ?></div>
 <?php if ($pending_sub !== ''): ?><div style="font-size:12px; color:#d4d4d4; margin-top:2px"><?= e($pending_sub) ?></div><?php endif; ?>
 </td>
 </tr>

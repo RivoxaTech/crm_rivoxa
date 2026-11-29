@@ -4,25 +4,44 @@ namespace App\Services;
 
 use App\Models\AccountAdjustment;
 use App\Models\Expense;
+use App\Models\PartnerAdvance;
 use App\Models\Payment;
 use App\Models\Payout;
+use App\Support\Money;
 use Illuminate\Support\Collection;
 
-/** The company account is computed from source records, so it can never drift out of sync. */
+/**
+ * The company account is computed from source records, so it can never drift out of sync.
+ * It is always in rupees and only holds money that was actually received or paid out. A USD project only touches it
+ * with rupees: its payments count once the rupees received are entered. Expenses are the rupees really paid.
+ */
 class Ledger
 {
     public static function entries(): Collection
     {
         $rows = collect();
 
-        Payment::with('project.client')->get()->each(fn ($p) => $rows->push([
-            'date' => $p->paid_at->toDateString(), 'sort' => 1, 'id' => "pay-$p->id", 'type' => 'in', 'kind' => 'client_payment',
-            'title' => 'Payment from '.$p->project->client->name, 'detail' => $p->project->title.($p->label ? ' · '.$p->label : ''),
-            'amount' => $p->amount, 'project_id' => $p->project_id,
-        ]));
+        Payment::with('project.client')->get()->each(function ($p) use ($rows) {
+            $note = '';
+            $amount = $p->amount;
+            if ($p->project->isUsd()) {
+                if ($p->pkr_amount === null) {
+                    return; // dollars invoiced, rupees not received yet: nothing in the bank
+                }
+                $amount = $p->pkr_amount;
+                $note = ' · '.Money::usd($p->amount).' at '.number_format($p->pkr_amount / $p->amount, 2);
+            }
+            $rows->push([
+                'date' => $p->paid_at->toDateString(), 'sort' => 1, 'id' => "pay-$p->id", 'type' => 'in', 'kind' => 'client_payment',
+                'title' => 'Payment from '.$p->project->client->name, 'detail' => $p->project->title.($p->label ? ' · '.$p->label : '').$note,
+                'amount' => $amount, 'project_id' => $p->project_id,
+            ]);
+        });
 
+        // expenses are always the rupees that were really paid
         Expense::with('project', 'partner')->get()->each(function ($e) use ($rows) {
             $project = $e->project?->title;
+
             if ($e->paid_by === 'company') {
                 $rows->push([
                     'date' => $e->spent_on->toDateString(), 'sort' => 2, 'id' => "exp-$e->id", 'type' => 'out',
@@ -37,6 +56,12 @@ class Ledger
                 ]);
             }
         });
+
+        PartnerAdvance::with('partner', 'project')->get()->each(fn ($a) => $rows->push([
+            'date' => $a->given_on->toDateString(), 'sort' => 4, 'id' => "adv-$a->id", 'type' => 'out', 'kind' => 'advance',
+            'title' => 'Advance to '.$a->partner->name, 'detail' => $a->project->title.($a->note ? ' · '.$a->note : ''),
+            'amount' => $a->amount, 'project_id' => $a->project_id,
+        ]));
 
         Payout::with('partner', 'share.project')->get()->each(fn ($o) => $rows->push([
             'date' => $o->paid_on->toDateString(), 'sort' => 4, 'id' => "out-$o->id", 'type' => 'out', 'kind' => 'payout',

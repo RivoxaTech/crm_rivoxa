@@ -14,6 +14,11 @@ class ClientService extends Model
     ];
     protected $appends = ['days_left', 'state'];
 
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(Project::class);
+    }
+
     public function client(): BelongsTo
     {
         return $this->belongsTo(Client::class);

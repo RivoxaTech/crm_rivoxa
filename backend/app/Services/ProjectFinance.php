@@ -2,19 +2,53 @@
 
 namespace App\Services;
 
+use App\Models\Expense;
+use App\Models\Payment;
 use App\Models\Project;
 use App\Support\Money;
 
+/**
+ * Money figures of one project.
+ *
+ * Expenses are always rupees: what was really paid.
+ * PKR project: billed / paid / balance / profit are rupees.
+ * USD project: billed / paid / balance are dollars. The `pkr` block holds the rupee side: what actually reached the
+ * bank, the rate that gives (rupees received ÷ dollars they settled), the expenses (also shown in dollars at that
+ * rate, for information only) and the profit. Profit that is shared out is always the rupee profit.
+ */
 class ProjectFinance
 {
+    /** Partner-paid expenses still waiting to be reimbursed, in rupees (optionally for one partner). */
+    public static function owedExpenses(?int $partnerId = null): float
+    {
+        return round((float) Expense::where('paid_by', 'partner')->whereNull('reimbursed_on')
+            ->when($partnerId, fn ($q, $id) => $q->where('partner_id', $id))->sum('amount'), 2);
+    }
+
+    /**
+     * Rupees received from clients, all of it in rupees: a rupee project's payments as they are, a dollar project's
+     * payments at the rupees that actually arrived (nothing until they are entered).
+     */
+    public static function receivedRupees(?string $from = null, ?string $to = null): float
+    {
+        return round((float) Payment::join('projects', 'projects.id', '=', 'payments.project_id')
+            ->when($from, fn ($q) => $q->where('payments.paid_at', '>=', $from))
+            ->when($to, fn ($q) => $q->where('payments.paid_at', '<=', $to))
+            ->selectRaw("SUM(CASE WHEN projects.currency = 'USD' THEN COALESCE(payments.pkr_amount, 0) ELSE payments.amount END) as total")
+            ->value('total'), 2);
+    }
+
     public static function summary(Project $p): array
     {
+        $cur = $p->currency ?: 'PKR';
         $billed = round((float) $p->items()->sum('amount'), 2);
         $paid = round((float) $p->payments()->sum('amount'), 2);
         $expenses = round((float) $p->expenses()->sum('amount'), 2);
         $balance = round($billed - $paid, 2);
         $pending = $p->items()->whereNull('amount')->count();
         $unreimbursed = $p->expenses()->where('paid_by', 'partner')->whereNull('reimbursed_on')->count();
+
+        $pkr = $p->isUsd() ? self::rupeeSide($p, $billed, $expenses) : null;
 
         $blockers = [];
         if (! $p->items()->exists()) {
@@ -24,19 +58,66 @@ class ProjectFinance
             $blockers[] = "$pending item(s) still waiting for the final amount (set the quantity or amount).";
         }
         if ($balance > 0) {
-            $blockers[] = 'Client still owes '.Money::rs($balance).'.';
+            $blockers[] = 'Client still owes '.Money::cur($balance, $cur).'.';
         } elseif ($balance < 0) {
-            $blockers[] = 'Payments exceed the total by '.Money::rs(-$balance).'. Fix the payments or add an item.';
+            $blockers[] = 'Payments exceed the total by '.Money::cur(-$balance, $cur).'. Fix the payments or add an item.';
+        }
+        if ($pkr && $pkr['unconfirmed']) {
+            $blockers[] = $pkr['unconfirmed'].' payment(s) are missing the rupees received. Enter the PKR amount for each, so the rate is known.';
         }
         if ($unreimbursed) {
             $blockers[] = "$unreimbursed partner expense(s) not yet reimbursed from the company account.";
         }
 
+        // profit made so far, in rupees: what is in hand minus what was spent. Partners can draw an advance against it.
+        $realized = $pkr ? $pkr['profit'] : round($paid - $expenses, 2);
+
         return [
+            'currency' => $cur,
             'billed' => $billed, 'paid' => $paid, 'balance' => $balance,
-            'expenses' => $expenses, 'profit' => round($billed - $expenses, 2),
+            'expenses' => $expenses,                                   // rupees
+            'profit' => $pkr ? ($pkr['expected_profit'] ?? 0.0) : round($billed - $expenses, 2), // rupees, once the quote is paid
+            'realized' => $realized,
+            'pkr' => $pkr,
             'pending_items' => $pending, 'unreimbursed' => $unreimbursed,
             'blockers' => $blockers, 'can_close' => ! $p->isClosed() && $blockers === [],
         ];
+    }
+
+    /** @return array{rate:?float,received:float,settled_usd:float,unconfirmed:int,expenses:float,expenses_usd:?float,profit:float,expected_profit:?float} */
+    private static function rupeeSide(Project $p, float $billed, float $expenses): array
+    {
+        $confirmed = $p->payments()->whereNotNull('pkr_amount');
+        $received = round((float) (clone $confirmed)->sum('pkr_amount'), 2);
+        $settled = round((float) (clone $confirmed)->sum('amount'), 2);
+        $rate = $settled > 0 ? $received / $settled : null;
+
+        return [
+            'rate' => $rate !== null ? round($rate, 4) : null,
+            'received' => $received,
+            'settled_usd' => $settled,
+            'unconfirmed' => $p->payments()->whereNull('pkr_amount')->count(),
+            'expenses' => $expenses,
+            // the dollar value of what was spent, known once rupees have come in: for display only
+            'expenses_usd' => $rate !== null ? round($expenses / $rate, 2) : null,
+            // what is really in hand: rupees received minus the costs
+            'profit' => round($received - $expenses, 2),
+            // what it will be once the whole quote is paid at this rate
+            'expected_profit' => $rate !== null ? round($billed * $rate - $expenses, 2) : null,
+        ];
+    }
+
+    /**
+     * Revenue, expenses and profit in rupees: the numbers frozen on closing and shared between partners.
+     *
+     * @return array{revenue:float,expenses:float,profit:float,rate:?float}
+     */
+    public static function rupeeFigures(array $summary): array
+    {
+        if ($pkr = $summary['pkr']) {
+            return ['revenue' => $pkr['received'], 'expenses' => $pkr['expenses'], 'profit' => $pkr['profit'], 'rate' => $pkr['rate']];
+        }
+
+        return ['revenue' => $summary['billed'], 'expenses' => $summary['expenses'], 'profit' => $summary['profit'], 'rate' => null];
     }
 }

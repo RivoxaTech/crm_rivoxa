@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class Payment extends Model
 {
     protected $guarded = [];
-    protected $casts = ['amount' => 'float', 'paid_at' => 'date:Y-m-d'];
+    protected $casts = ['amount' => 'float', 'pkr_amount' => 'float', 'paid_at' => 'date:Y-m-d'];
     protected $hidden = ['receipt_path'];
     protected $appends = ['has_receipt'];
 

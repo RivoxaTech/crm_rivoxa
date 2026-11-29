@@ -39,7 +39,7 @@ class InvoiceService
     public static function preview(Project $p, ?string $period = null): array
     {
         [$items, $payments, $forward] = self::collect($p, $period);
-        $snap = InvoiceBuilder::build($items, $payments, ['forward' => $forward]);
+        $snap = InvoiceBuilder::build($items, $payments, ['forward' => $forward, 'currency' => $p->currency]);
 
         return [
             'snapshot' => $snap,
@@ -51,7 +51,7 @@ class InvoiceService
     public static function create(Project $p, array $in): Invoice
     {
         [$items, $payments, $forward] = self::collect($p, $in['period'] ?? null);
-        $opts = ['forward' => $forward];
+        $opts = ['forward' => $forward, 'currency' => $p->currency];
         foreach (['note', 'payment_record'] as $key) {
             if (isset($in[$key])) {
                 $opts[$key] = $in[$key];
@@ -95,7 +95,7 @@ class InvoiceService
     public static function shareMessage(Invoice $inv): string
     {
         $inv->loadMissing('project.client');
-        $balance = $inv->balance > 0 ? ' Balance due: '.Money::rs($inv->balance).'.' : ' Fully paid, thank you!';
+        $balance = $inv->balance > 0 ? ' Balance due: '.Money::cur($inv->balance, $inv->project->currency).'.' : ' Fully paid, thank you!';
 
         return "Hello {$inv->project->client->name}, here is your invoice {$inv->number} from ".Setting::get('company_name', 'Rivoxa').'.'.$balance
             .' View / download: '.route('invoice.public', $inv->token);

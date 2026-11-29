@@ -84,7 +84,6 @@ async function sendMail() {
         <form id="mail-form" class="stack" @submit.prevent="sendMail">
             <div class="field"><label>Send to</label><input v-model="mail.to" type="email" class="input" required placeholder="client@email.com" /></div>
             <div class="field"><label>Message (optional)</label><textarea v-model="mail.message" class="textarea" :placeholder="`Hello ${mail.client}, please find invoice ${invoice.number} attached.`"></textarea></div>
-            <p class="hint">The invoice PDF is attached automatically.</p>
         </form>
         <template #footer>
             <button class="btn" @click="mail = null">Cancel</button>

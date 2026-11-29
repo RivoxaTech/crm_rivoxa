@@ -6,7 +6,7 @@ import ItemFields from '../components/ItemFields.vue';
 import ClientForm from '../components/ClientForm.vue';
 import { api, errMsg } from '../api';
 import { loadCatalog, state, toast } from '../store';
-import { blankItem, calcAmount, fromCatalog, rs, toPayload, today } from '../utils';
+import { blankItem, calcAmount, CURRENCIES, fromCatalog, money, sym, toPayload, today } from '../utils';
 
 const route = useRoute();
 const router = useRouter();
@@ -15,7 +15,7 @@ const editing = !!id;
 const line = () => ({ name: '', description: '', unit_price: '', cost: '' });
 
 const f = reactive({
-    client_id: route.query.client ? Number(route.query.client) : '', title: '', description: '', type: 'one_time', split_mode: 'half',
+    client_id: route.query.client ? Number(route.query.client) : '', title: '', description: '', type: 'one_time', currency: 'PKR', split_mode: 'half',
     start_date: today(), notes: '', auto_generate: false, billing_day: 1, recurring: [line()],
 });
 const items = ref([]);
@@ -37,7 +37,7 @@ onMounted(async () => {
 
 function addFromCatalog() {
     const c = state.catalog.find((x) => x.id === pick.value);
-    items.value.push(c ? fromCatalog(c) : blankItem());
+    items.value.push(c ? fromCatalog(c, f.currency) : blankItem());
     pick.value = '';
 }
 
@@ -74,11 +74,11 @@ async function save() {
 <template>
     <router-link :to="editing ? `/projects/${id}` : '/projects'" class="back"><Icon name="back" :size="16" /> {{ editing ? 'Back to project' : 'Projects' }}</router-link>
     <div class="page-head">
-        <div><h1>{{ editing ? 'Edit project' : 'New project' }}</h1><p class="sub">{{ editing ? 'Change the details. Items are edited inside the project.' : 'Choose the client, add what you are quoting, then set the price and our cost for each item.' }}</p></div>
+        <div><h1>{{ editing ? 'Edit project' : 'New project' }}</h1></div>
     </div>
 
     <div v-if="!ready" class="empty">Loading…</div>
-    <form v-else class="stack" style="gap: 18px; max-width: 980px" @submit.prevent="save">
+    <form v-else class="stack" style="gap: 12px; max-width: 940px" @submit.prevent="save">
         <div class="card card-pad">
             <div class="form-grid">
                 <div class="field">
@@ -89,16 +89,21 @@ async function save() {
                     </div>
                 </div>
                 <div class="field"><label>Project title</label><input v-model="f.title" class="input" required placeholder="e.g. RS Home website" /></div>
-                <div class="field span-2"><label>Description on invoice (under "Billed to")</label><input v-model="f.description" class="input" placeholder="Website development & hosting services" /></div>
+                <div class="field span-2"><label>Description on invoice</label><input v-model="f.description" class="input" placeholder="Website development & hosting services" /></div>
                 <div class="field"><label>Project type</label>
-                    <select v-model="f.type" class="select" :disabled="editing"><option value="one_time">One-time project</option><option value="monthly">Monthly (e.g. ads management)</option></select>
+                    <select v-model="f.type" class="select" :disabled="editing"><option value="one_time">One-time project</option><option value="monthly">Monthly (e.g. ads)</option></select>
                 </div>
                 <div class="field"><label>Start date</label><input v-model="f.start_date" type="date" class="input" /></div>
                 <div class="field span-2">
+                    <label>Currency</label>
+                    <select v-model="f.currency" class="select" :disabled="editing"><option v-for="(l, k) in CURRENCIES" :key="k" :value="k">{{ l }}</option></select>
+                    <p v-if="!editing" class="hint">Cannot be changed after the project is created.</p>
+                </div>
+                <div class="field span-2">
                     <label>Profit split when the project closes</label>
                     <div class="choice">
-                        <label :class="{ on: f.split_mode === 'half' }"><input v-model="f.split_mode" type="radio" value="half" /><b>50% partners · 50% company</b><span>Each partner 25%, company 50%</span></label>
-                        <label :class="{ on: f.split_mode === 'equal' }"><input v-model="f.split_mode" type="radio" value="equal" /><b>Equal three ways</b><span>Each partner and the company get one third</span></label>
+                        <label :class="{ on: f.split_mode === 'half' }"><input v-model="f.split_mode" type="radio" value="half" /><b>50% partners · 50% company</b></label>
+                        <label :class="{ on: f.split_mode === 'equal' }"><input v-model="f.split_mode" type="radio" value="equal" /><b>Equal 3 ways</b></label>
                     </div>
                 </div>
             </div>
@@ -108,7 +113,7 @@ async function save() {
             <div class="lbl">Monthly lines (billed every month)</div>
             <div v-for="(r, i) in f.recurring" :key="i" class="itemcard form-grid" style="grid-template-columns: 2fr 1fr 1fr auto">
                 <div class="field"><label>Name</label><input v-model="r.name" class="input" placeholder="Ads management" /></div>
-                <div class="field"><label>Price (Rs)</label><input v-model="r.unit_price" type="number" min="0" step="any" class="input" :required="!!r.name" /></div>
+                <div class="field"><label>Price ({{ sym(f.currency) }})</label><input v-model="r.unit_price" type="number" min="0" step="any" class="input" :required="!!r.name" /></div>
                 <div class="field"><label>Our cost (Rs)</label><input v-model="r.cost" type="number" min="0" step="any" class="input" :required="!!r.name" placeholder="0" /></div>
                 <button type="button" class="btn btn-icon btn-danger" style="align-self: end" @click="f.recurring.splice(i, 1)"><Icon name="trash" :size="15" /></button>
             </div>
@@ -127,18 +132,18 @@ async function save() {
                     <button type="button" class="btn" @click="items.push(blankItem())"><Icon name="plus" :size="15" /> Custom item</button>
                 </div>
             </div>
-            <div v-if="!items.length" class="empty" style="padding: 22px; border: 1px dashed var(--line-strong); border-radius: 10px">Add a service from the list. Then set its price and what it costs us.</div>
+            <div v-if="!items.length" class="empty" style="padding: 14px; border: 1px dashed var(--line-strong); border-radius: 8px">No items yet</div>
             <div v-for="(it, i) in items" :key="i" class="itemcard">
                 <div class="row spread" style="margin-bottom: 10px"><b>Item {{ i + 1 }}</b><button type="button" class="btn btn-sm btn-ghost btn-danger" @click="items.splice(i, 1)"><Icon name="trash" :size="14" /> Remove</button></div>
-                <ItemFields v-model="items[i]" />
+                <ItemFields v-model="items[i]" :currency="f.currency" />
             </div>
         </div>
 
-        <div v-if="!editing" class="card card-pad">
+        <div v-if="!editing && f.currency !== 'USD'" class="card card-pad">
             <div class="row spread wrap" style="gap: 14px">
-                <div><div class="lbl" style="margin: 0">Expected profit</div><div class="muted small">Quoted {{ rs(preview.billed) }} − our costs {{ rs(preview.cost) }} = <b>{{ rs(preview.profit) }}</b></div></div>
+                <div><div class="lbl" style="margin: 0">Expected profit</div><div class="muted small fig">{{ money(preview.billed, f.currency) }} − {{ money(preview.cost, f.currency) }} = <b>{{ money(preview.profit, f.currency) }}</b></div></div>
                 <div class="row wrap" style="gap: 22px">
-                    <div v-for="x in preview.shares" :key="x.name"><div class="muted small">{{ x.name }} · {{ x.percent }}%</div><b>{{ rs(x.amount) }}</b></div>
+                    <div v-for="x in preview.shares" :key="x.name"><div class="muted small">{{ x.name }} · {{ x.percent }}%</div><b>{{ money(x.amount, f.currency) }}</b></div>
                 </div>
             </div>
         </div>

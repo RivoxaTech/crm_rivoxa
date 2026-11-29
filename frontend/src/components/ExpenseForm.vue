@@ -5,7 +5,7 @@ import { api, errMsg } from '../api';
 import { state, toast } from '../store';
 import { today } from '../utils';
 
-const props = defineProps({ projectId: { type: Number, default: null }, expense: Object });
+const props = defineProps({ projectId: { type: Number, default: null }, expense: Object, currency: { type: String, default: 'PKR' } });
 const emit = defineEmits(['close', 'saved']);
 
 const f = reactive({
@@ -32,9 +32,9 @@ async function save() {
 <template>
     <Modal :title="expense?.id ? 'Edit expense' : projectId ? 'Add project expense' : 'Add company expense'" @close="emit('close')">
         <form id="expense-form" class="form-grid" @submit.prevent="save">
-            <div class="field span-2"><label>What was it?</label><input v-model="f.title" class="input" placeholder="e.g. Facebook ads, Petrol, Domain renewal" required autofocus /></div>
-            <div class="field span-2"><label>Reason (required)</label><input v-model="f.reason" class="input" placeholder="Why was this spent?" required /></div>
-            <div class="field"><label>Amount (Rs)</label><input v-model="f.amount" type="number" min="0" step="any" class="input" required /></div>
+            <div class="field span-2"><label>What was it?</label><input v-model="f.title" class="input" placeholder="e.g. Domain, Facebook ads" required autofocus /></div>
+            <div class="field span-2"><label>Reason</label><input v-model="f.reason" class="input" required /></div>
+            <div class="field"><label>Amount paid (Rs)</label><input v-model="f.amount" type="number" min="0" step="any" class="input" required /></div>
             <div class="field"><label>Date</label><input v-model="f.spent_on" type="date" class="input" required /></div>
             <div class="field"><label>Category</label>
                 <input v-model="f.category" class="input" list="expense-cats" placeholder="Optional" />
@@ -46,7 +46,7 @@ async function save() {
             <div v-if="f.paid_by === 'partner'" class="field span-2">
                 <label>Which partner paid?</label>
                 <select v-model="f.partner_id" class="select"><option v-for="p in state.partners" :key="p.id" :value="p.id">{{ p.name }}</option></select>
-                <p class="hint">The company will reimburse this partner from the company account.</p>
+                
             </div>
         </form>
         <template #footer>

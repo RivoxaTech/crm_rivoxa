@@ -17,6 +17,7 @@ class Project extends Model
         'final_revenue' => 'float',
         'final_expenses' => 'float',
         'final_profit' => 'float',
+        'final_rate' => 'float',
     ];
 
     public function client(): BelongsTo
@@ -49,8 +50,19 @@ class Project extends Model
         return $this->hasMany(ProjectShare::class)->orderBy('id');
     }
 
+    public function advances(): HasMany
+    {
+        return $this->hasMany(PartnerAdvance::class)->orderBy('given_on')->orderBy('id');
+    }
+
     public function isClosed(): bool
     {
         return $this->status === 'closed';
+    }
+
+    /** USD projects are quoted, invoiced and tracked in dollars; rupees only appear once money is received. */
+    public function isUsd(): bool
+    {
+        return $this->currency === 'USD';
     }
 }
