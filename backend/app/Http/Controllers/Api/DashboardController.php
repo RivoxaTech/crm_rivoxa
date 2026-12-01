@@ -63,8 +63,11 @@ class DashboardController extends Controller
 
         return [
             'kpi' => [
-                // company revenue: the company's own share of profit, counted only once a project is closed and its money is in
-                'company_revenue' => round((float) ProjectShare::where('party', 'company')->sum('amount'), 2),
+                // company revenue: the company's own share of profit (counted once a project is closed), less the expenses
+                // that belong to no project
+                'company_revenue' => round((float) ProjectShare::where('party', 'company')->sum('amount') - ProjectFinance::generalExpenses(), 2),
+                'company_share' => round((float) ProjectShare::where('party', 'company')->sum('amount'), 2),
+                'general_expenses' => ProjectFinance::generalExpenses(),
                 'partners_profit' => round((float) ProjectShare::where('party', 'partner')->sum('amount'), 2),
                 // every rupee received from clients so far
                 'revenue_total' => ProjectFinance::receivedRupees(),

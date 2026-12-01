@@ -196,6 +196,29 @@ class UsdProjectTest extends TestCase
         $this->postJson("/api/projects/{$p->id}/reopen")->assertStatus(422);   // a payout was made
     }
 
+    public function test_expenses_without_a_project_come_off_company_revenue(): void
+    {
+        [, $p] = $this->setUpProject('PKR', 40);   // 560 billed, 40 cost: profit 520, company 50% = 260
+        $this->pay($p, 560, null)->assertSuccessful();
+        $this->postJson("/api/projects/{$p->id}/close")->assertSuccessful();
+        $expense = fn (?int $project, float $amount) => $this->postJson('/api/expenses', ['project_id' => $project, 'title' => 'Domain', 'reason' => 'rivoxa.tech', 'amount' => $amount, 'spent_on' => now()->toDateString(), 'paid_by' => 'company']);
+
+        $this->assertEqualsWithDelta(260.0, $this->getJson('/api/dashboard')->json('kpi.company_revenue'), 0.01);
+
+        $expense(null, 100)->assertSuccessful();   // belongs to no project: reduces the company's revenue
+        $kpi = $this->getJson('/api/dashboard')->json('kpi');
+        $this->assertEqualsWithDelta(160.0, $kpi['company_revenue'], 0.01);
+        $this->assertEqualsWithDelta(260.0, $kpi['company_share'], 0.01);
+        $this->assertEqualsWithDelta(100.0, $kpi['general_expenses'], 0.01);
+        $this->assertEqualsWithDelta(520.0 - 100.0, Ledger::balance(), 0.01);   // the cash still left the account
+
+        // charged to an open project instead: it is that project's cost, and company revenue is untouched
+        [, $other] = $this->setUpProject('PKR', 0);
+        $expense($other->id, 30)->assertSuccessful();
+        $this->assertSame(30.0, (float) $this->getJson("/api/projects/{$other->id}")->json('summary.expenses'));
+        $this->assertEqualsWithDelta(160.0, $this->getJson('/api/dashboard')->json('kpi.company_revenue'), 0.01);
+    }
+
     public function test_advances_are_for_open_projects_and_can_be_removed(): void
     {
         [, $p] = $this->setUpProject('PKR', 40);

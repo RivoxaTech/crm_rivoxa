@@ -28,6 +28,15 @@ class ProjectFinance
     }
 
     /**
+     * Expenses that belong to no project (a domain for the company itself, a subscription…), in rupees. They come off the
+     * company's revenue. Project expenses are not counted here: they already reduce that project's profit.
+     */
+    public static function generalExpenses(): float
+    {
+        return round((float) Expense::whereNull('project_id')->sum('amount'), 2);
+    }
+
+    /**
      * Everything the company still has to pay its partners: profit shares not yet paid out, less what each partner already
      * took as an advance on open projects (a partner who is ahead owes nothing, and never reduces another's share),
      * plus expenses they paid from their own pocket.

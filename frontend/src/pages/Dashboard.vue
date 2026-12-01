@@ -36,7 +36,7 @@ const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'nu
     <div v-if="!d" class="empty">Loading…</div>
     <template v-else>
         <div class="kpis">
-            <div class="card kpi"><div class="l"><Icon name="coins" :size="14" /> Company revenue</div><div class="v">{{ rs(d.kpi.company_revenue) }}</div><div class="s">Company share · {{ d.kpi.closed_projects }} closed</div></div>
+            <div class="card kpi"><div class="l"><Icon name="coins" :size="14" /> Company revenue</div><div class="v">{{ rs(d.kpi.company_revenue) }}</div><div class="s">{{ rs(d.kpi.company_share) }} share{{ d.kpi.general_expenses ? ' − ' + rs(d.kpi.general_expenses) + ' expenses' : '' }}</div></div>
             <div class="card kpi"><div class="l"><Icon name="check" :size="14" /> Profit earned</div><div class="v">{{ rs(d.kpi.profit_realized) }}</div><div class="s">Partners {{ rs(d.kpi.partners_profit) }}</div></div>
             <div class="card kpi"><div class="l"><Icon name="coins" :size="14" /> Received</div><div class="v">{{ rs(d.kpi.revenue_total) }}</div><div class="s">{{ rs(d.kpi.received_month) }} this month · {{ delta }}</div></div>
             <div class="card kpi"><div class="l"><Icon name="alert" :size="14" /> Outstanding</div><div class="v">{{ rs(d.kpi.outstanding) }}</div><div class="s">{{ d.kpi.active_projects }} active</div></div>
